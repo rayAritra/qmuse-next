@@ -9,6 +9,8 @@ function pythonBin() {
 }
 
 export function runEngine<T>(command: "analyze" | "recommend", payload: unknown, timeoutMs = 120_000): Promise<T> {
+  if (process.env.VERCEL && !process.env.PYTHON_BIN)
+    return Promise.reject(new Error("Quantum engine not configured: set NEXT_PUBLIC_ENGINE_URL to your hosted engine."));
   return new Promise((resolve, reject) => {
     const child = spawn(pythonBin(), [path.join(process.cwd(), "engine", "cli.py"), command], {
       stdio: ["pipe", "pipe", "pipe"],

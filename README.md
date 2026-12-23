@@ -60,3 +60,13 @@ descriptors are *estimated* from genre keywords and mood (deterministic, `lib/ca
 - Listening stats and likes live in the browser's localStorage; audio is not persisted — re-upload songs after a reload to play them.
 
 Regenerate the example clips with `python scripts/make_examples.py`.
+
+## Deploy (Vercel site + hosted engine)
+
+Vercel can't run the Python engine, so deploy two pieces:
+
+1. **Engine** → Render (free), using `render.yaml` / `Dockerfile.engine`. Gives you `https://<name>.onrender.com`.
+2. **Site** → Vercel, with env var `NEXT_PUBLIC_ENGINE_URL` set to the engine URL. The browser talks to the engine directly (avoids Vercel's 4.5 MB request limit for uploads).
+3. Set the engine's `ALLOWED_ORIGINS` to your Vercel URL.
+
+Free Render instances sleep after ~15 min idle; the first request then takes ~30–60 s (the site pings `/health` on load to wake it).

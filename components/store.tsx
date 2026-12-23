@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStored, useToast } from "@/lib/hooks";
+import { engineUrl, friendlyError, warmEngine } from "@/lib/engine";
 import { emptyStat, engagement, type Stats } from "@/lib/listening";
 import { FEATURE_KEYS, type FeatureKey, type QuantumResult, type Song } from "@/lib/types";
 
@@ -32,6 +33,7 @@ function useQMuseState() {
   const [resultSongs, setResultSongs] = useState<Song[]>([]);
   const [running, setRunning] = useState(false);
 
+  useEffect(() => { warmEngine(); }, []);
   useEffect(() => { fetch("/api/catalog").then((r) => r.json()).then((d) => setCatalog(d.songs)).catch(() => notify("Could not load dataset", "err")); }, [notify]);
 
   // ---- audio (blob URLs live in memory only) ----
@@ -76,7 +78,7 @@ function useQMuseState() {
     setBusy(`Analysing ${files.length} song${files.length > 1 ? "s" : ""}…`);
     try {
       const fd = new FormData(); files.forEach((f) => fd.append("files", f));
-      const res = await fetch("/api/analyze", { method: "POST", body: fd });
+      const res = await fetch(engineUrl("analyze"), { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       const added: Song[] = []; const failed: string[] = [];
@@ -90,7 +92,7 @@ function useQMuseState() {
       bump((x) => x + 1);
       if (added.length) notify(`Added ${added.length} song${added.length > 1 ? "s" : ""} with measured audio features`);
       if (failed.length) notify(failed.join(" · "), "err");
-    } catch (e) { notify((e as Error).message, "err"); } finally { setBusy(null); }
+    } catch (e) { notify(friendlyError(e), "err"); } finally { setBusy(null); }
   }, [notify, setMine]);
 
   const loadExamples = useCallback(async () => {
@@ -126,7 +128,7 @@ function useQMuseState() {
     }
     setRunning(true);
     try {
-      const res = await fetch("/api/recommend", {
+      const res = await fetch(engineUrl("recommend"), {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           songs: pool.map((s) => ({ id: s.id, features: s.features, genre: s.genre, candidate: !implicit.has(s.id) })),
@@ -136,7 +138,7 @@ function useQMuseState() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setResult(data); setResultSongs(pool);
-    } catch (e) { notify((e as Error).message, "err"); } finally { setRunning(false); }
+    } catch (e) { notify(friendlyError(e), "err"); } finally { setRunning(false); }
   }, [pool, liked, stats, useListening, featureSel, layers, shots, notify]);
 
   return {

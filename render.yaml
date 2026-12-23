@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: qmuse-engine
+    runtime: docker
+    dockerfilePath: ./Dockerfile.engine
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: "*"   # after deploying the site, replace with your Vercel URL, e.g. https://qmuse-next.vercel.app
