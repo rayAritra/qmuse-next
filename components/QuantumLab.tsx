@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useMemo, useState } from "react";
-import { FEATURES, type GateSpec, type QuantumResult } from "@/lib/types";
+import { FEATURES, METHODS, type GateSpec, type MethodKey, type QuantumResult } from "@/lib/types";
 import { Bar, Card, Empty } from "./ui";
 import { useQMuse } from "./store";
 
@@ -50,9 +50,11 @@ function Circuit({ spec, n, labels, x }: { spec: GateSpec[]; n: number; labels: 
   );
 }
 
-function Heat({ ids, r, titles }: { ids: string[]; r: QuantumResult; titles: Map<string, string> }) {
+const matrixOf = (r: QuantumResult, m: MethodKey) => (m === "quantum" ? r.kernel.matrix : m === "cosine" ? r.kernel.cosine : r.kernel.rbf);
+
+function Heat({ ids, r, titles, method }: { ids: string[]; r: QuantumResult; titles: Map<string, string>; method: MethodKey }) {
   const idx = new Map(r.kernel.ids.map((id, i) => [id, i]));
-  const M = r.kernel.matrix!; const c = 26;
+  const M = matrixOf(r, method)!; const c = 26;
   return (
     <div className="heat" style={{ gridTemplateColumns: `140px repeat(${ids.length}, ${c}px)` }}>
       <span />{ids.map((id) => <span key={id} className="hx" title={titles.get(id)}>{(titles.get(id) ?? "").slice(0, 8)}</span>)}
@@ -72,6 +74,7 @@ export default function QuantumLab() {
   const titles = useMemo(() => new Map(q.resultSongs.map((s) => [s.id, s.title])), [q.resultSongs]);
   const [sel, setSel] = useState<string>("");
   const [pair, setPair] = useState<string>("");
+  const [hm, setHm] = useState<MethodKey>("quantum");
 
   if (!r) return <Empty icon="⚛" title="The circuit appears after your first run" text="Like a few songs and press “Get recommendations” — then come back to see exactly how each song is encoded into qubits."
     action={<button className="btn primary" onClick={q.run} disabled={q.running}>{q.running ? "Running…" : "Run it now"}</button>} />;
@@ -84,7 +87,8 @@ export default function QuantumLab() {
   const labels = r.features.map((f) => f.label);
   const tops = r.top_states[sid];
   const pid = pair && songs.has(pair) ? pair : r.ranking[0]?.id ?? sid;
-  const fid = r.kernel.matrix ? r.kernel.matrix[r.kernel.ids.indexOf(sid)][r.kernel.ids.indexOf(pid)] : null;
+  const pairScore = (m: MethodKey) => { const M = matrixOf(r, m); return M ? M[r.kernel.ids.indexOf(sid)][r.kernel.ids.indexOf(pid)] : null; };
+  const fid = pairScore("quantum");
   const heatIds = r.kernel.matrix ? [...new Set([...q.liked.filter((id) => songs.has(id)), ...r.ranking.map((x) => x.id)])].slice(0, 16) : [];
   const raw = songs.get(sid)!.features;
 
@@ -133,6 +137,7 @@ export default function QuantumLab() {
             </select>
             <b className="big accent">{fid === null ? "—" : `${(fid * 100).toFixed(1)}%`}</b>
           </div>
+          {fid !== null && <ul className="plain pair-scores">{METHODS.map((m) => <li key={m.key}><span className="muted">{m.label}</span><b>{((pairScore(m.key) ?? 0) * 100).toFixed(1)}%</b></li>)}</ul>}
         </Card>
       </div>
 
@@ -147,12 +152,16 @@ export default function QuantumLab() {
       </Card>
 
       {expert && (<>
-        {heatIds.length > 1 && <Card title="Similarity kernel (liked + top recommendations)" hint="Darker = higher fidelity. Hover a cell for the value."><Heat ids={heatIds} r={r} titles={titles} /></Card>}
+        {heatIds.length > 1 && <Card title="Similarity matrix (liked + top recommendations)" hint="Brighter = more similar. Hover a cell for the value. Switch method to compare kernels."
+          right={<div className="seg">{METHODS.map((m) => <button key={m.key} className={hm === m.key ? "on" : ""} onClick={() => setHm(m.key)}>{m.label}</button>)}</div>}>
+          <Heat ids={heatIds} r={r} titles={titles} method={hm} /></Card>}
         <Card title="Verification & backend">
           <ul className="plain">
             <li><span>Backend</span><span>{r.backend}</span></li>
             <li><span>Circuits executed</span><span>{c.encoding_circuits} encoding + {c.verification_circuits} compute-uncompute checks · {c.pairs_scored} song↔liked pairs scored · {r.seconds}s</span></li>
             <li><span>Max |circuit − statevector| error</span><span className="mono">{r.max_check_error.toExponential(1)}</span></li>
+            <li><span>Circuit depth</span><span className="mono">{c.depth} ({c.layers} layer{c.layers > 1 ? "s" : ""} × (RY, RZ + {c.qubits - 1} chained CNOTs))</span></li>
+            <li><span>Measurement</span><span className="mono">{r.timing.shots}</span></li>
             <li><span>Normalisation</span><span>min–max per feature across the {q.resultSongs.length} songs in this run</span></li>
           </ul>
           <pre className="draw">{c.text}</pre>

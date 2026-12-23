@@ -47,15 +47,8 @@ def apply_spec(spec, x):
             qml.CNOT(wires=op["wires"])
 
 
-def circuit_stats(spec, n):
-    cnots = sum(o["gate"] == "CNOT" for o in spec)
-    rot = len(spec) - cnots
-    layers = 1 + max(o["layer"] for o in spec)
-    return {"qubits": n, "cnots": cnots, "rotations": rot, "total_gates": len(spec), "layers": layers}
-
-
 class FidelityKernel:
-    def __init__(self, n_qubits: int, layers: int = 1):
+    def __init__(self, n_qubits: int, layers: int = 1, shots: int | None = None):
         self.n, self.layers = n_qubits, layers
         self.spec = build_spec(n_qubits, layers)
         self.dev = qml.device("default.qubit", wires=n_qubits)
@@ -73,6 +66,16 @@ class FidelityKernel:
             return qml.probs(wires=range(n_qubits))
 
         self._state, self._overlap = _state, _overlap
+        self.shots = shots
+        if shots:  # sampled (hardware-like) estimate of the same fidelity
+            dev_s = qml.device("default.qubit", wires=n_qubits, shots=shots)
+
+            @qml.qnode(dev_s)
+            def _overlap_s(a, b):
+                apply_spec(spec, a)
+                qml.adjoint(apply_spec)(spec, b)
+                return qml.probs(wires=range(n_qubits))
+            self._overlap_s = _overlap_s
         self.circuits_run = 0
 
     def encode(self, X):
@@ -83,10 +86,16 @@ class FidelityKernel:
     def matrix(self, states):
         return np.abs(states.conj() @ states.T) ** 2
 
-    def pair(self, a, b):
+    def pair(self, a, b, sampled=False):
         """Fidelity measured the way hardware would: run U(a), then U(b)^dagger."""
         self.circuits_run += 1
-        return float(self._overlap(np.asarray(a, float), np.asarray(b, float))[0])
+        f = self._overlap_s if (sampled and self.shots) else self._overlap
+        return float(f(np.asarray(a, float), np.asarray(b, float))[0])
+
+    @property
+    def depth(self):
+        # RY, RZ run in parallel on all wires (2 columns); the CNOT chain is sequential (n-1 columns)
+        return self.layers * (2 + max(self.n - 1, 0))
 
     def draw(self, x=None):
         x = np.full(self.n, 0.5) if x is None else np.asarray(x, float)

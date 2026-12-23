@@ -28,10 +28,11 @@ Docker: `docker build -t qmuse . && docker run -p 3000:3000 qmuse`.
 | **Library** | Drop audio files (or load 8 synthetic examples), ♥ the songs you like, play them. Browse the 200-song dataset. |
 | **Recommendations** | Runs the quantum circuits and lists the most similar songs you haven't liked, with the closest liked song as the reason. |
 | **Listening** | Repeat counts, longest single listen, most total time, *longest listen among high-tempo / high-energy / … songs*, and a taste profile. |
+| **Recommendations → Quantum vs classical** | Top lists from the quantum kernel, cosine similarity and the RBF kernel on identical features, with overlap and “differs” flags. |
 | **Quantum circuit** | Circuit diagram (qubits, RY/RZ, CNOTs), input features → circuit → output states, similarity, feature matrix, limitations. |
 
 **Normal / Expert mode** (top right): Normal is guided and simple. Expert adds feature selection (2–6 qubits), circuit layers (1–3),
-raw feature values, per-feature match bars, the classical cosine baseline, a kernel heatmap, the PennyLane circuit text and verification numbers.
+raw feature values, per-feature match bars, **exact vs sampled-shots measurement (256–4096 shots)**, a **controlled comparison** (Precision/Recall/NDCG@10, diversity, coverage, runtimes, circuit depth — using a genre-sharing relevance proxy, so it needs dataset songs), a similarity heatmap switchable between quantum / cosine / RBF, the PennyLane circuit text and verification numbers. The pair explorer in the Quantum circuit tab shows all three similarity scores for any two songs.
 
 ## How it works
 

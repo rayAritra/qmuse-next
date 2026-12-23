@@ -24,6 +24,11 @@ export type Song = {
   estimated: boolean;
 };
 
+export type MethodKey = "quantum" | "cosine" | "rbf";
+export const METHODS: { key: MethodKey; label: string }[] = [
+  { key: "quantum", label: "Quantum fidelity" }, { key: "cosine", label: "Cosine" }, { key: "rbf", label: "RBF" },
+];
+
 export type GateSpec = { gate: "RY" | "RZ" | "CNOT"; wires: number[]; feature?: number; factor?: number; layer: number };
 
 export type Recommendation = {
@@ -40,12 +45,15 @@ export type QuantumResult = {
   norm: { min: number[]; max: number[] };
   normalized: Record<string, number[]>;
   top_states: Record<string, { bits: string; p: number }[]>;
-  kernel: { ids: string[]; matrix: number[][] | null };
+  kernel: { ids: string[]; matrix: number[][] | null; cosine: number[][] | null; rbf: number[][] | null };
+  methods: Record<MethodKey, { id: string; score: number }[]>;
+  evaluation: null | { k: number; relevant: number; proxy: string; rows: { method: MethodKey; precision: number; recall: number; ndcg: number; diversity: number }[] };
+  timing: { quantum_seconds: number; cosine_seconds: number; rbf_seconds: number; circuit_depth: number; shots: string | number; coverage: number; shot_error: number | null };
   ranking: Recommendation[];
   circuit: {
     qubits: number; layers: number; cnots: number; rotations: number; gates: number;
     spec: GateSpec[]; text: string; encoding_circuits: number; verification_circuits: number;
-    pairs_scored: number; hilbert_dim: number;
+    pairs_scored: number; hilbert_dim: number; depth: number;
   };
   check: { a: string; b: string; circuit: number; statevector: number }[];
   max_check_error: number;

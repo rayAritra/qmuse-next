@@ -26,6 +26,7 @@ function useQMuseState() {
   const [scope, setScope] = useState<Scope>("uploads");
   const [featureSel, setFeatureSel] = useState<FeatureKey[]>(FEATURE_KEYS);
   const [layers, setLayers] = useState(1);
+  const [shots, setShots] = useState<number | null>(null); // null = exact statevector
   const [useListening, setUseListening] = useState(true);
   const [result, setResult] = useState<QuantumResult | null>(null);
   const [resultSongs, setResultSongs] = useState<Song[]>([]);
@@ -128,19 +129,19 @@ function useQMuseState() {
       const res = await fetch("/api/recommend", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          songs: pool.map((s) => ({ id: s.id, features: s.features, candidate: !implicit.has(s.id) })),
-          liked: likedIn, taste, features: featureSel, layers,
+          songs: pool.map((s) => ({ id: s.id, features: s.features, genre: s.genre, candidate: !implicit.has(s.id) })),
+          liked: likedIn, taste, features: featureSel, layers, shots,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setResult(data); setResultSongs(pool);
     } catch (e) { notify((e as Error).message, "err"); } finally { setRunning(false); }
-  }, [pool, liked, stats, useListening, featureSel, layers, notify]);
+  }, [pool, liked, stats, useListening, featureSel, layers, shots, notify]);
 
   return {
     mode, setMode, mine, catalog, songById, liked, toggleLike, stats, setStats, toast, notify, busy,
-    scope, setScope, featureSel, setFeatureSel, layers, setLayers, useListening, setUseListening,
+    scope, setScope, featureSel, setFeatureSel, layers, setLayers, shots, setShots, useListening, setUseListening,
     result, resultSongs, running, run, pool,
     audioRef, current, setCurrent, playing, setPlaying, repeat, setRepeat, play, tick, endSession, hasAudio,
     addFiles, loadExamples, removeSong, resetListening: () => setStats({}),
